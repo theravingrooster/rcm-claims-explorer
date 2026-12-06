@@ -1,1 +1,328 @@
-SEE_LOCAL
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RCM Claims Explorer</title>
+<style>
+:root {
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --text: #f5f5f7;
+  --text-secondary: #98989d;
+  --text-tertiary: #6e6e73;
+  --accent: #0a84ff;
+  --green: #30d158;
+  --red: #ff453a;
+  --orange: #ff9f0a;
+  --border: #38383a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.4; }
+.nav { display: flex; align-items: center; height: 52px; padding: 0 32px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 100; }
+.nav-title { font-weight: 600; font-size: 17px; margin-right: 32px; }
+.nav-links { display: flex; gap: 24px; }
+.nav-links button { background: none; border: none; font-size: 15px; color: var(--text-secondary); cursor: pointer; padding: 0; height: 52px; border-bottom: 2px solid transparent; }
+.nav-links button.active { color: var(--text); border-bottom-color: var(--accent); }
+.main { padding: 24px 32px 100px; max-width: 1400px; margin: 0 auto; }
+.section { display: none; }
+.section.active { display: block; }
+h1 { font-size: 28px; font-weight: 600; margin: 0 0 4px; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+.disclaimer { font-size: 11px; color: var(--text-tertiary); margin-top: 8px; }
+.kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; margin: 32px 0; }
+.kpi .value { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi .label { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+.filters { margin-bottom: 16px; }
+.search-row { display: flex; gap: 12px; align-items: center; }
+.search { flex: 1; height: 36px; border: 1px solid var(--border); border-radius: 8px; padding: 0 12px; font-size: 15px; background: var(--bg); color: var(--text); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; min-height: 28px; }
+.chip { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; background: var(--surface); border-radius: 14px; font-size: 13px; gap: 6px; }
+.chip button { background: none; border: none; color: var(--text-secondary); cursor: pointer; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-size: 11px; font-weight: 500; color: var(--text-secondary); padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--bg); }
+td { padding: 0 12px; height: 48px; border-bottom: 1px solid var(--border); font-size: 13px; }
+tr:hover { background: var(--surface); }
+tr.selected { background: var(--surface); box-shadow: inset 2px 0 0 var(--accent); }
+.status-paid { color: var(--green); }
+.status-denied, .status-rejected { color: var(--red); }
+.detail { position: fixed; top: 0; right: 0; width: 420px; height: 100vh; background: var(--bg); border-left: 1px solid var(--border); padding: 24px; overflow-y: auto; transform: translateX(100%); transition: transform 0.25s ease-out; z-index: 200; }
+.detail.open { transform: translateX(0); }
+.detail h2 { margin: 0 0 16px; font-size: 22px; }
+.timeline-item { margin-bottom: 12px; font-size: 13px; }
+.footer { position: fixed; bottom: 0; left: 0; right: 0; padding: 8px 32px; font-size: 11px; color: var(--text-tertiary); background: var(--bg); border-top: 1px solid var(--border); text-align: center; }
+button.primary { background: var(--accent); color: white; border: none; height: 32px; padding: 0 16px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.more-filters { display: none; margin-top: 12px; }
+.more-filters.open { display: block; }
+.placeholder { padding: 40px 0; color: var(--text-secondary); }
+.loading { color: var(--text-secondary); padding: 40px 0; }
+</style>
+</head>
+<body>
+<nav class="nav">
+  <div class="nav-title">RCM Claims Explorer</div>
+  <div class="nav-links" id="nav-links">
+    <button data-section="explore" class="active">Explore</button>
+    <button data-section="journey">Claim journey</button>
+    <button data-section="scenarios">Practice scenarios</button>
+    <button data-section="glossary">Glossary</button>
+    <button data-section="about">About</button>
+  </div>
+</nav>
+
+<main class="main">
+  <div id="explore" class="section active">
+    <h1>Claims</h1>
+    <div class="sub">Root-cause practice lab · data as of <span id="as-of">…</span></div>
+    <div class="disclaimer">Fictional educational data. Not a real RCM system. No PHI. Not affiliated with Candid Health.</div>
+    <div class="kpis" id="kpis"><div class="loading">Loading…</div></div>
+    <div class="filters">
+      <div class="search-row">
+        <input type="search" class="search" id="search" placeholder="Claim ID, CPT, CARC, payer…">
+        <button class="primary" id="more-btn">More filters</button>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="more-filters" id="more-filters">
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;">
+          <select id="status-filter"><option value="">All statuses</option></select>
+          <select id="payer-filter"><option value="">All payers</option></select>
+        </div>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Claim ID</th>
+          <th>Submitted</th>
+          <th>Payer</th>
+          <th>Status</th>
+          <th>CARC</th>
+          <th>Expected $</th>
+          <th>Days open</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+    <div id="table-status" class="loading">Loading claims…</div>
+  </div>
+
+  <div id="journey" class="section">
+    <h1>Claim journey</h1>
+    <div class="sub">Typical lifecycle from submission to posting</div>
+    <div class="placeholder">
+      <p>1. Submitted → 999 acknowledgment</p>
+      <p>2. 277CA acceptance or rejection</p>
+      <p>3. Adjudication (paid / denied / pending)</p>
+      <p>4. Posted to patient account</p>
+      <p style="margin-top:24px;color:var(--text-tertiary);">Select a claim from Explore to see its specific timeline.</p>
+    </div>
+  </div>
+
+  <div id="scenarios" class="section">
+    <h1>Practice scenarios</h1>
+    <div class="sub">Common root-cause patterns</div>
+    <div class="placeholder">
+      <p><strong>Telehealth modifier missing</strong> — CARC 4 or 5. Check POS and modifier 95.</p>
+      <p><strong>Medical necessity</strong> — CARC 50. Review diagnosis support.</p>
+      <p><strong>Subscriber ID not found</strong> — 277CA rejection. Verify eligibility.</p>
+      <p><strong>Contractual adjustment</strong> — CARC 45. Expected, not a denial.</p>
+    </div>
+  </div>
+
+  <div id="glossary" class="section">
+    <h1>Glossary</h1>
+    <div class="placeholder">
+      <p><strong>CARC</strong> — Claim Adjustment Reason Code</p>
+      <p><strong>Clean claim</strong> — Accepted and paid without rework</p>
+      <p><strong>Denial</strong> — Adjudicated but not paid</p>
+      <p><strong>Rejection</strong> — Never entered adjudication (277CA)</p>
+      <p><strong>AR</strong> — Accounts receivable still open</p>
+    </div>
+  </div>
+
+  <div id="about" class="section">
+    <h1>About</h1>
+    <div class="placeholder">
+      <p>Educational practice lab using fully fictional claims data.</p>
+      <p>Designed for root-cause analysis training. Not a production RCM system.</p>
+      <p>Data as of 2026-11-10. NPIs intentionally invalid.</p>
+    </div>
+  </div>
+</main>
+
+<div class="detail" id="detail">
+  <button id="close-detail" style="background:none;border:none;cursor:pointer;float:right;font-size:15px;">Close</button>
+  <div id="detail-content"></div>
+</div>
+
+<div class="footer">Educational practice tool. Code descriptions are shortened; check official sources for real work.</div>
+
+<script>
+let allClaims = [];
+let filtered = [];
+let selectedId = null;
+
+async function init() {
+  try {
+    const res = await fetch('claims.json');
+    if (!res.ok) throw new Error('Failed to load claims.json');
+    const data = await res.json();
+    allClaims = data.claims || [];
+    document.getElementById('as-of').textContent = data.meta?.as_of || '2026-11-10';
+    populateFilters();
+    applyFilters();
+    document.getElementById('table-status').style.display = 'none';
+  } catch (e) {
+    document.getElementById('kpis').innerHTML = '<div style="color:var(--red)">Failed to load claims data. Check console.</div>';
+    document.getElementById('table-status').textContent = 'Error loading data: ' + e.message;
+    console.error(e);
+  }
+  setupNav();
+}
+
+function setupNav() {
+  document.getElementById('nav-links').querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-links button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      const target = document.getElementById(btn.dataset.section);
+      if (target) target.classList.add('active');
+    });
+  });
+}
+
+function populateFilters() {
+  const statuses = [...new Set(allClaims.map(c => c.status))].sort();
+  const payers = [...new Set(allClaims.map(c => c.payer))].sort();
+  const statusSel = document.getElementById('status-filter');
+  const payerSel = document.getElementById('payer-filter');
+  statusSel.innerHTML = '<option value="">All statuses</option>';
+  payerSel.innerHTML = '<option value="">All payers</option>';
+  statuses.forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; statusSel.appendChild(o); });
+  payers.forEach(p => { const o = document.createElement('option'); o.value = p; o.textContent = p; payerSel.appendChild(o); });
+}
+
+function applyFilters() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const status = document.getElementById('status-filter').value;
+  const payer = document.getElementById('payer-filter').value;
+  filtered = allClaims.filter(c => {
+    if (q && !(String(c.claim_id).toLowerCase().includes(q) || String(c.cpt||'').toLowerCase().includes(q) || String(c.carc||'').includes(q) || String(c.payer||'').toLowerCase().includes(q))) return false;
+    if (status && c.status !== status) return false;
+    if (payer && c.payer !== payer) return false;
+    return true;
+  });
+  renderKPIs();
+  renderTable();
+  renderChips();
+}
+
+function renderKPIs() {
+  const total = filtered.length;
+  const paid = filtered.filter(c => c.status === 'paid').length;
+  const denied = filtered.filter(c => c.status === 'denied' || c.status === 'rejected').length;
+  const open = filtered.filter(c => !['paid','denied','rejected'].includes(c.status)).length;
+  const clean = total ? Math.round((paid / total) * 100) : 0;
+  const denialRate = total ? Math.round((denied / total) * 100) : 0;
+  const openAR = filtered.filter(c => !['paid','denied','rejected'].includes(c.status)).reduce((s, c) => s + (Number(c.expected_allowed) || 0), 0);
+
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi"><div class="value">${clean}%</div><div class="label">Clean claim rate</div></div>
+    <div class="kpi"><div class="value">${denialRate}%</div><div class="label">Initial denial rate</div></div>
+    <div class="kpi"><div class="value">—</div><div class="label">Net collection</div></div>
+    <div class="kpi"><div class="value">—</div><div class="label">Days to adjudication</div></div>
+    <div class="kpi"><div class="value">$${(openAR/1000).toFixed(1)}k</div><div class="label">Open AR</div><div class="context" style="font-size:11px;color:var(--text-tertiary)">${open} open</div></div>
+  `;
+}
+
+function renderTable() {
+  const tbody = document.getElementById('table-body');
+  const rows = filtered.slice(0, 300);
+  tbody.innerHTML = rows.map(c => {
+    let days = '—';
+    if (c.timeline?.adjudicated && c.submission_date) {
+      days = Math.round((new Date(c.timeline.adjudicated) - new Date(c.submission_date)) / 86400000);
+    }
+    const statusClass = `status-${c.status}`;
+    return `<tr data-id="${c.claim_id}" class="${selectedId === c.claim_id ? 'selected' : ''}">
+      <td style="font-family:ui-monospace,monospace">${c.claim_id}</td>
+      <td>${c.submission_date || '—'}</td>
+      <td>${c.payer || '—'}</td>
+      <td class="${statusClass}">${c.status}</td>
+      <td>${c.carc || '—'}</td>
+      <td>$${Number(c.expected_allowed || 0).toFixed(0)}</td>
+      <td>${days}</td>
+    </tr>`;
+  }).join('');
+  tbody.querySelectorAll('tr').forEach(tr => {
+    tr.addEventListener('click', () => openDetail(tr.dataset.id));
+  });
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-secondary);height:80px;">No claims match filters</td></tr>';
+  }
+}
+
+function renderChips() {
+  const chips = document.getElementById('chips');
+  const q = document.getElementById('search').value;
+  const status = document.getElementById('status-filter').value;
+  const payer = document.getElementById('payer-filter').value;
+  let html = '';
+  if (q) html += `<span class="chip">${q} <button data-clear="search">×</button></span>`;
+  if (status) html += `<span class="chip">${status} <button data-clear="status">×</button></span>`;
+  if (payer) html += `<span class="chip">${payer} <button data-clear="payer">×</button></span>`;
+  chips.innerHTML = html;
+  chips.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const t = btn.dataset.clear;
+      if (t === 'search') document.getElementById('search').value = '';
+      if (t === 'status') document.getElementById('status-filter').value = '';
+      if (t === 'payer') document.getElementById('payer-filter').value = '';
+      applyFilters();
+    });
+  });
+}
+
+function openDetail(id) {
+  selectedId = id;
+  const c = allClaims.find(x => x.claim_id === id);
+  if (!c) return;
+  document.getElementById('detail').classList.add('open');
+  document.getElementById('detail-content').innerHTML = `
+    <h2>${c.claim_id}</h2>
+    <div style="color:var(--text-secondary);margin-bottom:16px;">${c.status} · ${c.payer}</div>
+    <div class="timeline">
+      <div class="timeline-item"><strong>Submitted</strong> ${c.timeline?.submitted || '—'}</div>
+      <div class="timeline-item"><strong>277CA</strong> ${c.timeline?.ack_277ca_result || '—'} ${c.timeline?.ack_277ca || ''}</div>
+      <div class="timeline-item"><strong>Adjudicated</strong> ${c.timeline?.adjudicated || '—'}</div>
+      <div class="timeline-item"><strong>Posted</strong> ${c.timeline?.posted || '—'}</div>
+    </div>
+    ${c.denial_reason_text ? `<p style="color:var(--red)">${c.denial_reason_text}</p>` : ''}
+    <p><strong>CPT</strong> ${c.cpt || '—'} · <strong>Expected</strong> $${Number(c.expected_allowed || 0).toFixed(0)}</p>
+    <p><strong>Provider</strong> ${c.provider || '—'}</p>
+  `;
+  renderTable();
+}
+
+document.getElementById('search').addEventListener('input', debounce(applyFilters, 250));
+document.getElementById('status-filter').addEventListener('change', applyFilters);
+document.getElementById('payer-filter').addEventListener('change', applyFilters);
+document.getElementById('more-btn').addEventListener('click', () => {
+  document.getElementById('more-filters').classList.toggle('open');
+});
+document.getElementById('close-detail').addEventListener('click', () => {
+  document.getElementById('detail').classList.remove('open');
+  selectedId = null;
+  renderTable();
+});
+
+function debounce(fn, ms) {
+  let t;
+  return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+}
+
+init();
+</script>
+</body>
+</html>
